@@ -27,7 +27,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.65 "Segoe UI",system
 <form id="form">
 <input type="file" id="archivo" accept="audio/*,video/*,.mkv,.mka"><label for="archivo" class="zona" id="zona"><strong id="nom">Elegí o arrastrá la grabación</strong><span id="det">MKV de OBS, MP3, M4A, WAV, MP4</span></label>
 <div class="campos">
-<label class="c">Idioma<select id="idioma"><option value="en">Inglés</option><option value="es">Español</option><option value="auto">Detectar</option></select></label>
+<label class="c">Idioma<select id="idioma"><option value="es">Español</option><option value="en">Inglés</option><option value="auto">Detectar</option></select></label>
 <label class="c">Modelo<select id="modelo"><option value="large-v3-turbo">Más preciso (large-v3-turbo)</option><option value="small">Más rápido (small)</option></select></label>
 <label class="c ancho">Nombres o términos de esta reunión <small>(opcional, separados por coma)</small><input type="text" id="terminos" maxlength="500"></label>
 </div><button class="pri" id="enviar" disabled>Transcribir</button><p class="error" id="ferr" role="alert"></p></form>
@@ -35,31 +35,179 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.65 "Segoe UI",system
 <section id="fin" hidden><h2 id="fnom"></h2><p class="error" id="err" role="alert"></p><ul class="avisos" id="avisos"></ul>
 <div class="acc"><a class="b pri" id="bajar">Descargar .txt</a><button id="copiar">Copiar texto</button><button id="otra">Transcribir otra</button></div><pre id="texto" tabindex="0"></pre></section>
 </main><script>
-const $=i=>document.getElementById(i),H={'X-Transcriptor':'1'};let arch=null,id=null,reloj,fallas=0;
-const ver=x=>['form','curso','fin'].forEach(i=>$(i).hidden=i!==x);
-const dur=s=>s<60?Math.max(1,Math.round(s))+' s':s<3600?Math.round(s/60)+' min':Math.floor(s/3600)+' h '+Math.round(s%3600/60)+' min';
-for(const k of['idioma','modelo']){try{const v=localStorage.getItem(k);if(v)$(k).value=v}catch{}$(k).onchange=()=>{try{localStorage.setItem(k,$(k).value)}catch{}}}
-function elegir(f){if(!f)return;arch=f;$('nom').textContent=f.name;$('det').textContent=(f.size/1048576).toFixed(1).replace('.',',')+' MB';$('enviar').disabled=false;$('ferr').textContent=''}
-$('archivo').onchange=e=>elegir(e.target.files[0]);
-addEventListener('dragover',e=>{e.preventDefault();$('zona').classList.add('sobre')});
-addEventListener('dragleave',()=>$('zona').classList.remove('sobre'));
-addEventListener('drop',e=>{e.preventDefault();$('zona').classList.remove('sobre');if(!$('form').hidden)elegir(e.dataTransfer.files[0])});
-$('form').onsubmit=async e=>{e.preventDefault();if(!arch)return;$('enviar').disabled=true;$('enviar').textContent='Preparando…';$('ferr').textContent='';
- try{const q=new URLSearchParams({nombre:arch.name,idioma:$('idioma').value,modelo:$('modelo').value,terminos:$('terminos').value});
- const r=await fetch('/api/trabajos?'+q,{method:'POST',headers:H,body:arch}),d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:'No se pudo iniciar la transcripción.');seguir(d.id)}
- catch(x){$('ferr').textContent=x instanceof TypeError?'No hay conexión con el programa. ¿Sigue abierta la ventana negra?':x.message}
- $('enviar').disabled=false;$('enviar').textContent='Transcribir'};
-function seguir(x){id=x;location.hash=x;fallas=0;$('cnom').textContent='';$('frase').textContent='';$('est').textContent='';$('cancelar').disabled=false;ver('curso');mirar()}
-async function mirar(){let t;try{const r=await fetch('/api/trabajos/'+id);if(r.status===404)return nueva();t=await r.json();fallas=0}
- catch{if(++fallas>2)$('est').textContent='No hay conexión con el programa. ¿Sigue abierta la ventana negra?';reloj=setTimeout(mirar,2000);return}
- if(['listo','error','cancelado'].includes(t.estado))return t.estado==='cancelado'?nueva():fin(t);
- $('cnom').textContent=t.nombre;if(t.estado==='procesando'&&t.avance)$('barra').value=t.avance;else $('barra').removeAttribute('value');
- $('est').textContent=$('cancelar').disabled?'Cancelando…':t.estado==='en_cola'?'En espera: hay otra transcripción en curso':t.estado==='cargando'?'Cargando el modelo. La primera vez lo descarga y puede tardar varios minutos.':t.avance?Math.round(t.avance*100)+' %'+(t.resta?', faltan unos '+dur(t.resta):''):'Leyendo el audio…';
- $('frase').textContent=t.frase;reloj=setTimeout(mirar,1000)}
-function fin(t){const ok=t.estado==='listo';$('fnom').textContent=ok?t.archivo+', listo en '+dur(t.duracion):t.nombre;$('err').textContent=t.error||'';$('avisos').replaceChildren(...t.avisos.map(a=>{const l=document.createElement('li');l.textContent=a;return l}));$('avisos').hidden=!t.avisos.length;
- $('bajar').hidden=$('copiar').hidden=$('texto').hidden=!ok;$('texto').textContent=t.texto||'';$('bajar').href='/api/trabajos/'+id+'/descargar';ver('fin')}
-function nueva(){clearTimeout(reloj);id=null;history.replaceState(null,'','/');arch=null;$('archivo').value='';$('nom').textContent='Elegí o arrastrá la grabación';$('det').textContent='MKV de OBS, MP3, M4A, WAV, MP4';$('enviar').disabled=true;ver('form')}
-$('otra').onclick=nueva;$('cancelar').onclick=()=>{$('cancelar').disabled=true;$('est').textContent='Cancelando…';fetch('/api/trabajos/'+id+'/cancelar',{method:'POST',headers:H})};
-$('copiar').onclick=async()=>{let m='Copiado';try{await navigator.clipboard.writeText($('texto').textContent)}catch{m='No se pudo copiar'}$('copiar').textContent=m;setTimeout(()=>$('copiar').textContent='Copiar texto',1500)};
-if(location.hash.length>1)seguir(location.hash.slice(1));
+const $ = id => document.getElementById(id);
+const CABECERAS = {'X-Transcriptor': '1'};
+const SIN_CONEXION = 'No hay conexión con el programa. ¿Sigue abierta la ventana negra?';
+
+let archivo = null;  // grabación elegida
+let trabajo = null;  // id de la transcripción en curso
+let reloj;           // próxima consulta de estado
+let fallas = 0;      // consultas seguidas sin respuesta
+
+// Muestra una sola de las tres vistas: form, curso o fin.
+function mostrar(vista) {
+  for (const id of ['form', 'curso', 'fin']) $(id).hidden = id !== vista;
+}
+
+function duracion(s) {
+  if (s < 60) return Math.max(1, Math.round(s)) + ' s';
+  if (s < 3600) return Math.round(s / 60) + ' min';
+  return Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min';
+}
+
+// Recuerda idioma y modelo. Si el navegador bloquea localStorage, sigue sin recordar.
+for (const id of ['idioma', 'modelo']) {
+  try {
+    const guardado = localStorage.getItem(id);
+    if (guardado) $(id).value = guardado;
+  } catch {}
+  $(id).onchange = () => {
+    try { localStorage.setItem(id, $(id).value); } catch {}
+  };
+}
+
+// --- Elegir la grabación ---
+
+function elegir(elegido) {
+  if (!elegido) return;
+  archivo = elegido;
+  $('nom').textContent = archivo.name;
+  $('det').textContent = (archivo.size / 1048576).toFixed(1).replace('.', ',') + ' MB';
+  $('enviar').disabled = false;
+  $('ferr').textContent = '';
+}
+
+$('archivo').onchange = e => elegir(e.target.files[0]);
+addEventListener('dragover', e => {
+  e.preventDefault();
+  $('zona').classList.add('sobre');
+});
+addEventListener('dragleave', () => $('zona').classList.remove('sobre'));
+addEventListener('drop', e => {
+  e.preventDefault();
+  $('zona').classList.remove('sobre');
+  if (!$('form').hidden) elegir(e.dataTransfer.files[0]);
+});
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if (!archivo) return;
+  $('enviar').disabled = true;
+  $('enviar').textContent = 'Preparando…';
+  $('ferr').textContent = '';
+  try {
+    const parametros = new URLSearchParams({
+      nombre: archivo.name,
+      idioma: $('idioma').value,
+      modelo: $('modelo').value,
+      terminos: $('terminos').value,
+    });
+    const r = await fetch('/api/trabajos?' + parametros, {method: 'POST', headers: CABECERAS, body: archivo});
+    const datos = await r.json();
+    if (!r.ok) {
+      throw Error(typeof datos.detail === 'string' ? datos.detail : 'No se pudo iniciar la transcripción.');
+    }
+    seguir(datos.id);
+  } catch (error) {
+    // fetch lanza TypeError cuando el servidor no responde.
+    $('ferr').textContent = error instanceof TypeError ? SIN_CONEXION : error.message;
+  }
+  $('enviar').disabled = false;
+  $('enviar').textContent = 'Transcribir';
+};
+
+// --- Seguir el avance ---
+
+function seguir(id) {
+  trabajo = id;
+  location.hash = id;  // permite recargar la página sin perder el trabajo
+  fallas = 0;
+  $('cnom').textContent = '';
+  $('frase').textContent = '';
+  $('est').textContent = '';
+  $('cancelar').disabled = false;
+  mostrar('curso');
+  consultar();
+}
+
+function describir(t) {
+  if ($('cancelar').disabled) return 'Cancelando…';
+  if (t.estado === 'en_cola') return 'En espera: hay otra transcripción en curso';
+  if (t.estado === 'cargando') return 'Cargando el modelo. La primera vez lo descarga y puede tardar varios minutos.';
+  if (!t.avance) return 'Leyendo el audio…';
+  return Math.round(t.avance * 100) + ' %' + (t.resta ? ', faltan unos ' + duracion(t.resta) : '');
+}
+
+async function consultar() {
+  let t;
+  try {
+    const r = await fetch('/api/trabajos/' + trabajo);
+    if (r.status === 404) return reiniciar();
+    t = await r.json();
+    fallas = 0;
+  } catch {
+    if (++fallas > 2) $('est').textContent = SIN_CONEXION;
+    reloj = setTimeout(consultar, 2000);
+    return;
+  }
+  if (t.estado === 'cancelado') return reiniciar();
+  if (t.estado === 'listo' || t.estado === 'error') return terminar(t);
+
+  $('cnom').textContent = t.nombre;
+  if (t.estado === 'procesando' && t.avance) $('barra').value = t.avance;
+  else $('barra').removeAttribute('value');  // barra sin porcentaje
+  $('est').textContent = describir(t);
+  $('frase').textContent = t.frase;
+  reloj = setTimeout(consultar, 1000);
+}
+
+$('cancelar').onclick = () => {
+  $('cancelar').disabled = true;
+  $('est').textContent = 'Cancelando…';
+  fetch('/api/trabajos/' + trabajo + '/cancelar', {method: 'POST', headers: CABECERAS});
+};
+
+// --- Resultado ---
+
+function terminar(t) {
+  const ok = t.estado === 'listo';
+  $('fnom').textContent = ok ? t.archivo + ', listo en ' + duracion(t.duracion) : t.nombre;
+  $('err').textContent = t.error || '';
+  $('avisos').replaceChildren(...t.avisos.map(aviso => {
+    const item = document.createElement('li');
+    item.textContent = aviso;
+    return item;
+  }));
+  $('avisos').hidden = !t.avisos.length;
+  for (const id of ['bajar', 'copiar', 'texto']) $(id).hidden = !ok;
+  $('texto').textContent = t.texto || '';
+  $('bajar').href = '/api/trabajos/' + trabajo + '/descargar';
+  mostrar('fin');
+}
+
+function reiniciar() {
+  clearTimeout(reloj);
+  trabajo = null;
+  history.replaceState(null, '', '/');
+  archivo = null;
+  $('archivo').value = '';
+  $('nom').textContent = 'Elegí o arrastrá la grabación';
+  $('det').textContent = 'MKV de OBS, MP3, M4A, WAV, MP4';
+  $('enviar').disabled = true;
+  mostrar('form');
+}
+
+$('otra').onclick = reiniciar;
+$('copiar').onclick = async () => {
+  let mensaje = 'Copiado';
+  try {
+    await navigator.clipboard.writeText($('texto').textContent);
+  } catch {
+    mensaje = 'No se pudo copiar';
+  }
+  $('copiar').textContent = mensaje;
+  setTimeout(() => $('copiar').textContent = 'Copiar texto', 1500);
+};
+
+if (location.hash.length > 1) seguir(location.hash.slice(1));
 </script></body></html>
