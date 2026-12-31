@@ -10,6 +10,7 @@ Uso:
     python transcribir_reunion.py reunion.mkv --terminos "Kubernetes, sprint, Ana"
 """
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -21,6 +22,8 @@ from faster_whisper import WhisperModel
 SAMPLE_RATE = 16000
 ETIQUETAS = ["Otros", "Yo"]
 ARCHIVO_TERMINOS = Path(__file__).resolve().parent / "terminos.txt"
+# Hasta 8 hilos, sin pasar los que tiene el equipo (4 si no se puede saber).
+HILOS = min(8, os.cpu_count() or 4)
 
 
 def contar_pistas(ruta: Path) -> int:
@@ -79,7 +82,7 @@ def leer_terminos(idioma: str) -> str:
     return ", ".join(terminos)
 
 
-def cargar_modelo(nombre: str, hilos: int = 8):
+def cargar_modelo(nombre: str, hilos: int = HILOS):
     return WhisperModel(nombre, device="cpu", compute_type="int8", cpu_threads=hilos)
 
 
@@ -140,7 +143,7 @@ def main() -> int:
     p.add_argument("--modelo", default="large-v3-turbo", help="large-v3-turbo, small, medium...")
     p.add_argument("--idioma", default="es", choices=["es", "en", "auto"])
     p.add_argument("--terminos", default=None, help="vocabulario a favorecer (por defecto, terminos.txt)")
-    p.add_argument("--hilos", type=int, default=8)
+    p.add_argument("--hilos", type=int, default=HILOS, help="hilos de CPU (por defecto, %(default)s)")
     args = p.parse_args()
     if not args.archivo.is_file():
         print(f"No existe el archivo: {args.archivo}", file=sys.stderr)
