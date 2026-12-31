@@ -1,0 +1,12 @@
+# Nunca subir grabaciones, transcripciones ni vocabulario propio
+transcripciones/
+terminos.txt
+*.mkv
+*.mka
+*.mp3
+*.mp4
+*.m4a
+*.wav
+
+.venv/
+__pycache__/

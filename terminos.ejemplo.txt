@@ -1,0 +1,7 @@
+# Copiá este archivo como terminos.txt y poné tu vocabulario, un término por línea.
+# Con "es:" o "en:" adelante, el término se usa solo en ese idioma.
+Kubernetes
+pull request
+sprint
+es: despliegue
+en: rollout
