@@ -1,5 +1,7 @@
 # Transcriptor de reuniones
 
+[English summary](#english-summary)
+
 Transcribe reuniones de Teams, Meet, Zoom o cualquier otra app en tu propia computadora, sin servicios pagos y sin subir el audio a internet.
 
 ![Transcripción terminada en la interfaz web](docs/captura.png)
@@ -110,7 +112,7 @@ Si reproducís la grabación y no escuchás tu voz, es normal: los reproductores
 
 - **Idioma:** español, inglés o detección automática. Si lo sabés, elegilo: la detección usa el comienzo de cada pista y puede equivocarse.
 - **Modelo:** `large-v3-turbo` es más preciso; `small` es más rápido.
-- **Vocabulario:** copiá `terminos.ejemplo.txt` como `terminos.txt` y agregá nombres, siglas o jerga. Ayuda al modelo a reconocerlos, aunque no lo garantiza.
+- **Vocabulario:** copiá `terminos.ejemplo.txt` como `terminos.txt` y agregá nombres, siglas o jerga. Ayuda al modelo a reconocerlos, aunque no lo garantiza. Los términos marcados con `es:` o `en:` se usan solo en ese idioma; con detección automática se usan todos.
 
 También funciona por línea de comandos:
 
@@ -133,8 +135,31 @@ En ese caso el `.txt` queda junto a la grabación.
 - `app.py`: servidor local con FastAPI y una cola que procesa una grabación por vez.
 - `transcribir_reunion.py`: lee las pistas, las transcribe con [faster-whisper](https://github.com/SYSTRAN/faster-whisper) y las une por horario.
 - `index.html`: la interfaz, sin dependencias externas.
+- `test_transcriptor.py`: pruebas que no descargan modelos. Se corren con `python -m unittest`.
 
-El servidor borra su copia temporal al terminar y nunca modifica la grabación original.
+El servidor borra su copia temporal al terminar y nunca modifica la grabación original. Si cerrás el programa a mitad de un trabajo, la copia se borra la próxima vez que lo abrís.
+
+## English summary
+
+Transcribe Teams, Meet, Zoom or any other meeting on your own computer. No paid services, and the audio is never uploaded.
+
+1. Record the call with [OBS Studio](https://obsproject.com/), with desktop audio on track 1 and your microphone on track 2.
+2. Open the local web page and drop the recording there.
+3. Get a `.txt` with timestamps and speaker labels: "Yo" (me) and "Otros" (everyone else).
+
+It runs [faster-whisper](https://github.com/SYSTRAN/faster-whisper) on the CPU and supports Spanish, English and automatic language detection. The interface and the full guide are in Spanish.
+
+**Setup:** install Python 3.10 or later. On Windows, double-click `iniciar.bat`. On Linux or macOS:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python app.py
+```
+
+Then open <http://127.0.0.1:8765>. The first run downloads the model (about 1.6 GB for `large-v3-turbo`).
+
+> **Ask for consent before recording.** OBS doesn't notify the other participants, and recording without permission may be illegal or against your company's rules.
 
 ## Licencia
 
