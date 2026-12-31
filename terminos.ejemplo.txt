@@ -1,5 +1,6 @@
 # Copiá este archivo como terminos.txt y poné tu vocabulario, un término por línea.
 # Con "es:" o "en:" adelante, el término se usa solo en ese idioma.
+# Si elegís "Detectar", se usan todos.
 Kubernetes
 pull request
 sprint

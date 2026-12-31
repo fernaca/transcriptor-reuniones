@@ -31,12 +31,13 @@ def contar_pistas(ruta: Path) -> int:
         return len(contenedor.streams.audio)
 
 
-def leer_pista(ruta: Path, indice: int) -> np.ndarray:
-    """Decodifica una pista a mono, 16 kHz, float32."""
+def leer_pista(ruta: Path, indice: int, revisar=lambda: None) -> np.ndarray:
+    """Decodifica una pista a mono, 16 kHz, float32. Llama a revisar() en cada bloque."""
     bloques = []
     with av.open(str(ruta)) as contenedor:
         resampler = av.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
         for frame in contenedor.decode(audio=indice):
+            revisar()
             frame.pts = None
             bloques.extend(f.to_ndarray().reshape(-1) for f in resampler.resample(frame))
         bloques.extend(f.to_ndarray().reshape(-1) for f in resampler.resample(None))
@@ -62,7 +63,7 @@ def unir(segmentos):
 
 
 def leer_terminos(idioma: str) -> str:
-    """Lee terminos.txt, si existe. Una linea "es: palabra" se usa solo con ese idioma."""
+    """Lee terminos.txt, si existe. Una linea "es: palabra" se usa solo con ese idioma o con "auto"."""
     if not ARCHIVO_TERMINOS.is_file():
         return ""
     try:
@@ -75,7 +76,7 @@ def leer_terminos(idioma: str) -> str:
         if not linea or linea.startswith("#"):
             continue
         if linea[:3] in ("es:", "en:"):
-            if linea[:2] != idioma:
+            if idioma not in (linea[:2], "auto"):
                 continue
             linea = linea[3:].strip()
         terminos.append(linea)
@@ -86,10 +87,11 @@ def cargar_modelo(nombre: str, hilos: int = HILOS):
     return WhisperModel(nombre, device="cpu", compute_type="int8", cpu_threads=hilos)
 
 
-def procesar(ruta: Path, modelo, idioma: str, terminos: str, avance, aviso) -> str:
+def procesar(ruta: Path, modelo, idioma: str, terminos: str, avance, aviso, revisar=lambda: None) -> str:
     """Transcribe el archivo y devuelve el texto.
 
     avance(fraccion, frase) se llama con cada segmento; aviso(texto) informa novedades.
+    revisar() se llama seguido y puede lanzar una excepcion para cortar el proceso.
     """
     pistas = min(contar_pistas(ruta), 2)
     if pistas == 0:
@@ -100,7 +102,7 @@ def procesar(ruta: Path, modelo, idioma: str, terminos: str, avance, aviso) -> s
     for i in range(pistas):
         etiqueta = ETIQUETAS[i] if pistas > 1 else ""
         nombre = etiqueta or "Audio"
-        audio = leer_pista(ruta, i)
+        audio = leer_pista(ruta, i, revisar)
         if audio.size == 0 or np.abs(audio).max() < 1e-3:
             aviso(f"La pista '{nombre}' está en silencio. Revisá las fuentes de audio en OBS.")
             continue

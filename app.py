@@ -79,12 +79,19 @@ def trabajar():
                 nombre_cargado = t["modelo"]
             t["estado"], t["inicio"] = "procesando", time.time()
 
-            def avance(fraccion, frase, t=t):
+            def revisar(t=t):
                 if t["cancelar"]:
                     raise Cancelado
+
+            def avance(fraccion, frase, t=t):
+                revisar()
                 t["avance"], t["frase"] = fraccion, frase
 
-            texto = tr.procesar(t["ruta"], modelo, t["idioma"], t["terminos"], avance, t["avisos"].append)
+            revisar()  # pudo cancelarse mientras cargaba el modelo
+            texto = tr.procesar(
+                t["ruta"], modelo, t["idioma"], t["terminos"], avance, t["avisos"].append, revisar
+            )
+            revisar()
             if not texto:
                 raise ValueError("No se detectó voz en el archivo.")
             SALIDA.mkdir(exist_ok=True)
@@ -154,6 +161,9 @@ def buscar(tid: str) -> dict:
 def ver(tid: str):
     t = buscar(tid)
     datos = {k: t[k] for k in ("estado", "nombre", "avance", "frase", "avisos", "error", "texto", "duracion")}
+    if t["cancelar"] and t["estado"] in ("en_cola", "cargando", "procesando"):
+        # La interfaz se libera ya; el trabajo corta en su próximo control.
+        datos["estado"] = "cancelado"
     datos["archivo"] = t["destino"].name if t["destino"] else None
     if t["estado"] == "procesando" and t["avance"] > 0.02:
         datos["resta"] = (time.time() - t["inicio"]) * (1 - t["avance"]) / t["avance"]
