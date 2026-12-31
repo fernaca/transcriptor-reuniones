@@ -19,7 +19,7 @@ Sirve para las calls que no tienen transcripción. Son dos partes independientes
 
 ## Instalación
 
-Necesitás [Python](https://www.python.org/downloads/) 3.10 o posterior y, para grabar, [OBS Studio](https://obsproject.com/).
+Necesitás [Python](https://www.python.org/downloads/) 3.11 o posterior y, para grabar, [OBS Studio](https://obsproject.com/).
 
 **Windows:** descargá el repo y hacé doble clic en `iniciar.bat`. La primera vez crea un entorno virtual e instala las dependencias.
 
@@ -149,7 +149,7 @@ Transcribe Teams, Meet, Zoom or any other meeting on your own computer. No paid 
 
 It runs [faster-whisper](https://github.com/SYSTRAN/faster-whisper) on the CPU and supports Spanish, English and automatic language detection. The interface and the full guide are in Spanish.
 
-**Setup:** install Python 3.10 or later. On Windows, double-click `iniciar.bat`. On Linux or macOS:
+**Setup:** install Python 3.11 or later. On Windows, double-click `iniciar.bat`. On Linux or macOS:
 
 ```bash
 python3 -m venv .venv
