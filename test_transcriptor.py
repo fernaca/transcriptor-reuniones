@@ -4,6 +4,7 @@ import threading
 import time
 import unittest
 import wave
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -175,6 +176,36 @@ class PruebasTemporales(ConCarpeta):
             app.limpiar_temporales()
         self.assertFalse(propio.exists())
         self.assertTrue(ajeno.exists())
+
+
+class PruebasPuerto(unittest.TestCase):
+    def responder(self, cuerpo: bytes):
+        class Pagina(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(cuerpo)
+
+            def log_message(self, *args):
+                pass
+
+        servidor = HTTPServer(("127.0.0.1", 0), Pagina)
+        self.addCleanup(servidor.server_close)
+        self.addCleanup(servidor.shutdown)
+        threading.Thread(target=servidor.serve_forever, daemon=True).start()
+        parche = mock.patch.object(app, "PUERTO", servidor.server_port)
+        parche.start()
+        self.addCleanup(parche.stop)
+
+    def test_reconoce_al_transcriptor(self):
+        self.responder((app.AQUI / "index.html").read_bytes())
+        self.assertTrue(app.ya_hay_servidor())
+        self.assertTrue(app.es_transcriptor())
+
+    def test_reconoce_otro_programa(self):
+        self.responder(b"otra cosa")
+        self.assertTrue(app.ya_hay_servidor())
+        self.assertFalse(app.es_transcriptor())
 
 
 if __name__ == "__main__":

@@ -1,8 +1,10 @@
 """Interfaz web local para transcribir reuniones. Abre http://127.0.0.1:8765"""
+import http.client
 import os
 import queue
 import re
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -53,6 +55,18 @@ def ya_hay_servidor() -> bool:
             return True
     except OSError:
         return False
+
+
+def es_transcriptor() -> bool:
+    """Indica si lo que responde en el puerto es este mismo programa."""
+    conexion = http.client.HTTPConnection("127.0.0.1", PUERTO, timeout=2)
+    try:
+        conexion.request("GET", "/")
+        return b"<title>Transcriptor de reuniones</title>" in conexion.getresponse().read(65536)
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        conexion.close()
 
 
 @app.middleware("http")
@@ -184,9 +198,16 @@ def descargar(tid: str):
 
 
 if __name__ == "__main__":
-    # Con otra instancia abierta no se limpia: esos temporales pueden estar en uso.
-    if not ya_hay_servidor():
-        limpiar_temporales()
+    # Con otra instancia abierta se sale sin limpiar: sus temporales pueden estar en uso.
+    if ya_hay_servidor():
+        if not es_transcriptor():
+            print(f"El puerto {PUERTO} está ocupado por otro programa. Cerralo y volvé a intentar.")
+            sys.exit(1)
+        print(f"El transcriptor ya está abierto en otra ventana: http://127.0.0.1:{PUERTO}")
+        if not os.environ.get("SIN_NAVEGADOR"):
+            webbrowser.open(f"http://127.0.0.1:{PUERTO}")
+        sys.exit(0)
+    limpiar_temporales()
     threading.Thread(target=trabajar, daemon=True).start()
     if not os.environ.get("SIN_NAVEGADOR"):
         threading.Timer(1.5, webbrowser.open, [f"http://127.0.0.1:{PUERTO}"]).start()
